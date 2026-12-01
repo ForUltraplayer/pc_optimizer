@@ -533,7 +533,8 @@ public sealed class MainViewModelTests
     }
 
     /// <summary>취소를 무시하는 프로브는 '아직 종료 중'으로 표시한다.</summary>
-    [Fact]
+    // CI에서만 제외(docs/ci-test-exclusions.md). 로컬 기본 필터에서는 계속 실행한다.
+    [Fact, Trait("Category", "Flaky")]
     public async Task 끝나지_않은_프로브는_종료_중으로_표시한다()
     {
         var hanging = new HangingProbe("fixture.hanging");

@@ -23,7 +23,7 @@
     {
       "path": "supplement.ini",
       "kind": "supplement",
-      "sha256": "9d588bdffabf2b6e6e937e264aed7ce2474dd07130274c80568d8048f46d600c",
+      "sha256": "8a624f51365dee0dc0d9a9a4eafe65184e732799740a4e6ac87d1f39738ec906",
       "license": "CC-BY-SA-4.0",
       "attribution": "PC Optimizer supplement rules (ForUltraplayer), Winapp2.ini format by the winapp2 project."
     },

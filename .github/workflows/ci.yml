@@ -1,0 +1,44 @@
+# @file  : ci.yml
+# @brief : windows-latest에서 Release 빌드와 Smoke·Online·ToolSmoke를 제외한 단위 테스트를 실행한다
+
+name: CI
+
+on:
+  push:
+    branches: [codex/sp1-actions]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # 암시적 Microsoft.NET.ILLink.Tasks 버전은 SDK 패치마다 달라진다(10.0.404 → 10.0.15).
+      # global.json의 rollForward "patch"로 setup-dotnet이 설치한 고정 SDK를 쓰므로 잠금 파일과 맞는다.
+      # SDK 고정 버전을 올리면 dotnet restore --force-evaluate로 잠금 파일도 함께 갱신해야 한다
+      - name: Restore (locked)
+        run: dotnet restore PcOptimizer.sln --locked-mode
+
+      - name: Build
+        run: dotnet build PcOptimizer.sln -c Release --no-restore
+
+      # Smoke·Online·ToolSmoke는 실제 PC 조회, 네트워크, 별도 도구 설치가 필요해 CI에서 제외한다
+      # Flaky는 원인 미확정 간헐 실패 테스트이며 목록·이유는 docs/ci-test-exclusions.md에 있다(로컬 기본 필터에서는 실행)
+      - name: Unit tests
+        run: dotnet test tests/PcOptimizer.Tests -c Release --no-build --filter "Category!=Smoke&Category!=Online&Category!=ToolSmoke&Category!=Flaky" --logger "console;verbosity=minimal"

@@ -11,6 +11,8 @@ using PcOptimizer.App.Services;
 namespace PcOptimizer.Tests.Unit.App;
 
 /// <summary>창 표시나 실제 마우스 입력 없이 WPF 라우팅 이벤트로 재현합니다.</summary>
+// CI에서만 제외(docs/ci-test-exclusions.md). 로컬 기본 필터에서는 계속 실행한다.
+[Trait("Category", "Flaky")]
 public sealed class ScrollChainTests
 {
     /// <summary>안쪽→중간→바깥으로 내려가며 위쪽 경계에서는 역방향으로 이어집니다.</summary>

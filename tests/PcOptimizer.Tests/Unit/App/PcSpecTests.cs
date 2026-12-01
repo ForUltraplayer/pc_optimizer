@@ -371,7 +371,8 @@ public sealed class PcSpecTests
     }
 
     /// <summary>살아 있는 프로브가 있으면 공통 관문이 새 수집을 거절하고, 실제 종료 뒤 다음 수집을 허용합니다(REV-017).</summary>
-    [Fact]
+    // CI에서만 제외(docs/ci-test-exclusions.md). 로컬 기본 필터에서는 계속 실행한다.
+    [Fact, Trait("Category", "Flaky")]
     public async Task LiveProbeIsSkippedUntilItFinishesThenRunsAgain()
     {
         var probe = new NonCooperativeSpecProbe();
@@ -421,7 +422,8 @@ public sealed class PcSpecTests
     /// 사양 읽기가 살아 있는 프로브를 남기면 뷰모델은 새로 고침을 막고 종료 대기(IsDraining)를 켜며,
     /// 프로브가 끝나면 UI 마샬러로 끄고 새로 고침을 다시 허용한다(REV-017).
     /// </summary>
-    [Fact]
+    // CI에서만 제외(docs/ci-test-exclusions.md). 로컬 기본 필터에서는 계속 실행한다.
+    [Fact, Trait("Category", "Flaky")]
     public async Task ViewModelKeepsDrainingUntilLiveProbeFinishes()
     {
         var probe = new NonCooperativeSpecProbe();

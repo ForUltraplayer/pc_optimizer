@@ -127,7 +127,7 @@
 
 증거: 기본·Smoke는 2026-09-27 UI 내비게이션 배치 뒤 콘솔 실행 결과(`reviews/2026-09-27-ui-navigation.md`), 오프스크린 렌더 `artifacts/ui-nav/`, ToolSmoke는 `artifacts/sp1-completion/`의 Codex 실행 결과.
 
-- SDK: `C:\Program Files\dotnet\dotnet.exe` 10.0.401. PowerShell 사용.
+- SDK: `C:\Program Files\dotnet\dotnet.exe` 10.0.404. PowerShell 사용.
 - ToolSmoke 변수: `PCOPTIMIZER_TEST_NODE=C:\Program Files\nodejs\node.exe`, `PCOPTIMIZER_TEST_PYTHON=C:\ProgramData\Anaconda3\python.exe`, `PCOPTIMIZER_TEST_DOTNET=C:\Program Files\dotnet\dotnet.exe`.
 - 화면 증거 저장: `PCOPTIMIZER_UI_ARTIFACTS=<저장소>\artifacts\sp1-completion\ui`.
 - native Smoke의 조상 디렉터리 핸들, NuGet 자식 프로세스, 패키징의 NuGet.Config 읽기는 샌드박스 제한 밖 실행이 필요했다. 접근 거절을 제품 결함/미설치로 오해하거나 보호 코드를 완화하지 않는다. 권한은 도구의 정상 승인 경로를 사용한다.
