@@ -31,4 +31,5 @@ internal interface IFileCleanupPlatform
     FileAttributes Attributes(string path);
     long? FreeBytes(string root);
 }
-internal sealed record FileCleanupSnapshot(CleanupTarget Target, FileStamp Root, IReadOnlyList<FileStamp> Files, long Bytes, int Excluded);
+/// <summary>Incomplete면 확인 예산(항목 수·시간)을 넘겨 일부만 확인한 부분 미리보기입니다. Files는 확인한 파일만 담습니다.</summary>
+internal sealed record FileCleanupSnapshot(CleanupTarget Target, FileStamp Root, IReadOnlyList<FileStamp> Files, long Bytes, int Excluded, bool Incomplete = false);

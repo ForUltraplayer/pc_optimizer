@@ -3,6 +3,7 @@
  * @author  : ForUltraplayer
  * @brief   : 고정 파일 집합·변조·보호·부분 삭제·예산·취소를 메모리 파일 시스템으로 검증
  */
+using System.ComponentModel;
 using System.IO;
 using PcOptimizer.Core.Actions;
 using PcOptimizer.Probes.Actions;
@@ -136,15 +137,59 @@ public sealed class FileCleanupTests
         Assert.Equal(1, result.Effect!.ChangedFiles); Assert.Equal(1, result.Effect.SkippedFiles);
         Assert.False(result.Succeeded);
     }
-    /// <summary>불완전 순회/다른 볼륨은 계획을 발급하지 않습니다.</summary>
-    [Theory]
-    [InlineData(true)][InlineData(false)]
-    public async Task IncompleteOrCrossVolumeInspectionCannotPrepare(bool budget)
+    /// <summary>다른 볼륨 항목은 계획을 발급하지 않습니다.</summary>
+    [Fact]
+    public async Task CrossVolumeInspectionCannotPrepare()
     {
         var fs = new Platform(); var path = fs.Add("old.tmp");
-        if (!budget) { fs.Nodes[path] = fs.Nodes[path] with { Identity = new(2, 9, 0) }; }
-        var service = Service(fs, budget ? 1 : 20000);
+        fs.Nodes[path] = fs.Nodes[path] with { Identity = new(2, 9, 0) };
+        var service = Service(fs);
         Assert.Null((await service.PrepareAsync(ActionId.UserFiles, new ActionTarget.Files("fixture"), false, default)).Plan);
+        Assert.Equal(0, fs.Deletes);
+    }
+    /// <summary>항목 수·시간 예산을 넘으면 그때까지 확인한 파일만 담은 부분 미리보기를 만들고, 실행은 그 파일만 지웁니다.</summary>
+    [Theory]
+    [InlineData(false)][InlineData(true)]
+    public async Task BudgetExceededProducesPartialPreview(bool time)
+    {
+        var fs = new Platform(); var first = fs.Add("a.tmp"); var second = fs.Add("b.tmp"); var third = fs.Add("c.tmp");
+        var service = new ActionCoordinator(new OperationCoordinator(), () => Session,
+            [new FileCleanupAdapter((_, _) => Target(), () => Session, fs, budget: time ? TimeSpan.Zero : null, maxEntries: time ? 20000 : 2)]);
+        var plan = (await service.PrepareAsync(ActionId.UserFiles, new ActionTarget.Files("fixture"), false, default)).Plan!;
+        Assert.Contains("일부만 확인", plan.Preview.Summary, StringComparison.Ordinal);
+        Assert.Equal(time ? 0 : 100, plan.Preview.Details!.EstimatedLogicalBytes);
+        await service.ExecuteAsync(plan.Id, default);
+        Assert.Equal(time ? 0 : 1, fs.Deletes);
+        Assert.Equal(time, fs.Nodes.ContainsKey(first));
+        Assert.True(fs.Nodes.ContainsKey(second)); Assert.True(fs.Nodes.ContainsKey(third));
+    }
+    /// <summary>열거 뒤 사라진 파일·열기가 거부된 파일·열거가 거부된 하위 폴더는 그 항목만 제외하고 나머지로 완전한 미리보기를 만듭니다.</summary>
+    [Fact]
+    public async Task VanishedOrDeniedEntriesAreExcludedIndividually()
+    {
+        var fs = new Platform(); var keep = fs.Add("keep.tmp"); var gone = fs.Add("gone.tmp"); var denied = fs.Add("denied.tmp");
+        var sub = fs.AddDirectory("sub"); var hidden = fs.Add(@"sub\hidden.tmp");
+        fs.AttributeFailures[gone] = new FileNotFoundException("gone");
+        fs.OpenFailures[denied] = new IOException("OpenFailed", new Win32Exception(5));
+        fs.EnumerateFailures[sub] = new UnauthorizedAccessException("denied");
+        var service = Service(fs);
+        var plan = (await service.PrepareAsync(ActionId.UserFiles, new ActionTarget.Files("fixture"), false, default)).Plan!;
+        Assert.Equal(100, plan.Preview.Details!.EstimatedLogicalBytes);
+        Assert.Contains("3개 제외", plan.Preview.Details.SafetyNote, StringComparison.Ordinal);
+        Assert.DoesNotContain("일부만", plan.Preview.Summary, StringComparison.Ordinal);
+        var result = await service.ExecuteAsync(plan.Id, default);
+        Assert.True(result.Succeeded); Assert.Equal(1, result.Effect!.ChangedFiles);
+        Assert.False(fs.Nodes.ContainsKey(keep));
+        Assert.True(fs.Nodes.ContainsKey(gone)); Assert.True(fs.Nodes.ContainsKey(denied)); Assert.True(fs.Nodes.ContainsKey(hidden));
+    }
+    /// <summary>분류되지 않은 IO 오류와 링크·형식 변경 거절은 항목 제외로 넘기지 않고 계획을 발급하지 않습니다.</summary>
+    [Theory]
+    [InlineData(true)][InlineData(false)]
+    public async Task UnclassifiedOrTamperErrorsStillFailClosed(bool tamper)
+    {
+        var fs = new Platform(); fs.Add("keep.tmp"); var bad = fs.Add("bad.tmp");
+        fs.OpenFailures[bad] = tamper ? new UnauthorizedAccessException("LinkedOrWrongType") : new IOException("MetadataFailed");
+        Assert.Null((await Service(fs).PrepareAsync(ActionId.UserFiles, new ActionTarget.Files("fixture"), false, default)).Plan);
         Assert.Equal(0, fs.Deletes);
     }
     /// <summary>최근/읽기 전용/하드링크/placeholder는 알려진 제외 항목이며 삭제하지 않습니다.</summary>
@@ -195,16 +240,22 @@ public sealed class FileCleanupTests
     {
         internal readonly Dictionary<string, FileStamp> Nodes = new(StringComparer.OrdinalIgnoreCase);
         internal readonly HashSet<string> Locked = [];
+        internal readonly Dictionary<string, Exception> AttributeFailures = new(StringComparer.OrdinalIgnoreCase);
+        internal readonly Dictionary<string, Exception> OpenFailures = new(StringComparer.OrdinalIgnoreCase);
+        internal readonly Dictionary<string, Exception> EnumerateFailures = new(StringComparer.OrdinalIgnoreCase);
         internal Action? AfterDelete;
         internal int Deletes;
         internal Platform() { Nodes[Root] = Node(Root, 1) with { Attributes = FileAttributes.Directory }; }
         internal string Add(string name) { var path = Root + "\\" + name; Nodes[path] = Node(path, (ulong)Nodes.Count + 1); return path; }
+        internal string AddDirectory(string name) { var path = Add(name); Nodes[path] = Nodes[path] with { Attributes = FileAttributes.Directory }; return path; }
         private static FileStamp Node(string path, ulong id) => new(path, new(1, id, 0), 100, 1, 1, 1, FileAttributes.Normal, 1, [new(@"C:\", new(1, 100, 0))]);
-        public FileAttributes Attributes(string path) => Nodes[path].Attributes;
-        public IEnumerable<string> Enumerate(string directory) => Nodes.Keys.Where(p => Path.GetDirectoryName(p) == directory).ToArray();
+        public FileAttributes Attributes(string path) => AttributeFailures.TryGetValue(path, out var failure) ? throw failure : Nodes[path].Attributes;
+        public IEnumerable<string> Enumerate(string directory) => EnumerateFailures.TryGetValue(directory, out var failure) ? throw failure
+            : Nodes.Keys.Where(p => Path.GetDirectoryName(p) == directory).ToArray();
         public long? FreeBytes(string root) => Deletes * 100;
         public ICleanupFile Open(string path, bool directory, bool delete)
         {
+            if (OpenFailures.TryGetValue(path, out var failure)) { throw failure; }
             if (!Nodes.ContainsKey(path) || (delete && Locked.Contains(path))) { throw new IOException("unavailable"); }
             return new File(this, path, delete);
         }
