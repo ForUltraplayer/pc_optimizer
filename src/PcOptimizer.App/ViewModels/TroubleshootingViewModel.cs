@@ -125,14 +125,18 @@ public sealed partial class TroubleshootingViewModel : ObservableObject, IDispos
     private readonly VendorLinkCatalog? _links;
     private readonly IAppLogger _logger;
     private readonly Func<string?>? _pickSourceFolder;
+    private readonly Func<string, bool>? _confirm;
     private CancellationTokenSource? _running;
     private bool _disposed;
 
     /// <summary>카탈로그와 실행 창구를 연결합니다.</summary>
+    /// <param name="confirm">주의 수준이거나 재부팅이 필요한 직접 실행 명령의 실행 확인. 문구를 받아 사용자가 승인하면 true. 없으면 그런 명령은 실행하지 않습니다.</param>
     public TroubleshootingViewModel(TroubleshootingCatalog catalog, TroubleshootingService service, IUiDispatcher dispatcher,
-        Func<string, bool> openLink, Func<string, bool> openSettings, VendorLinkCatalog? links, IAppLogger? logger = null, Func<string?>? pickSourceFolder = null)
+        Func<string, bool> openLink, Func<string, bool> openSettings, VendorLinkCatalog? links, IAppLogger? logger = null, Func<string?>? pickSourceFolder = null,
+        Func<string, bool>? confirm = null)
     {
         _pickSourceFolder = pickSourceFolder;
+        _confirm = confirm;
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
@@ -241,6 +245,13 @@ public sealed partial class TroubleshootingViewModel : ObservableObject, IDispos
             sourceFolder = _pickSourceFolder?.Invoke();
             if (sourceFolder is null) { Status = "설치 미디어 폴더를 고르지 않아 실행하지 않았어요. ISO를 마운트한 드라이브나 설치 USB의 루트 폴더를 고르세요."; return; }
         }
+        // 시스템을 바꾸거나 재부팅이 필요한 명령은 카드의 주의 문구를 다시 보여 주고 승인받은 뒤에만 실행한다(정리 창과 같은 예/아니요 확인).
+        var reboot = tool.RebootRequired || RepairCommandCatalog.Find(tool.Command)?.RebootRequired == true;
+        if ((tool.Safety != SafetyLevel.Safe || reboot) && _confirm?.Invoke(ConfirmText(tool, reboot)) != true)
+        {
+            Status = $"{tool.Name}을(를) 실행하지 않았어요.";
+            return;
+        }
         using var cts = new CancellationTokenSource();
         _running = cts;
         await _dispatcher.InvokeAsync(() =>
@@ -273,6 +284,10 @@ public sealed partial class TroubleshootingViewModel : ObservableObject, IDispos
             foreach (var c in Cards) { c.RefreshCanAct(); }
         });
     }
+
+    /// <summary>직접 실행 확인 창 문구입니다.</summary>
+    internal static string ConfirmText(TroubleshootingTool tool, bool reboot) => string.Join(Environment.NewLine + Environment.NewLine,
+        new[] { tool.Name, tool.What, "주의: " + tool.Caution, reboot ? "완료 후 PC를 다시 시작해야 적용됩니다." : null, "실행할까요?" }.Where(line => line is not null));
 
     /// <summary>DISM/SFC의 알려진 종료 코드(HRESULT를 int로 표시)를 한국어 안내로 바꿉니다. 모르면 null.</summary>
     internal static string? ExplainExitCode(int exitCode) => unchecked((uint)exitCode) switch

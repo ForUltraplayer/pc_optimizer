@@ -32,7 +32,7 @@ public static class RepairCommandCatalog
     public const string SFC_SCANNOW = "sfc-scannow";
     /// <summary>시스템 드라이브 온라인 검사(고치지 않음).</summary>
     public const string CHKDSK_SCAN = "chkdsk-scan";
-    /// <summary>다음 부팅 때 시스템 드라이브 검사 예약(chkntfs /C).</summary>
+    /// <summary>다음 부팅 때 시스템 드라이브 검사·복구 예약(fsutil dirty set). chkntfs /C는 dirty 비트가 있는 볼륨만 검사하므로 쓰지 않습니다.</summary>
     public const string CHKDSK_SCHEDULE = "chkdsk-schedule";
     /// <summary>DNS 캐시 비우기.</summary>
     public const string FLUSH_DNS = "flushdns";
@@ -51,7 +51,7 @@ public static class RepairCommandCatalog
         new(DISM_RESTORE_HEALTH_SOURCE, "dism.exe", ["/Online", "/Cleanup-Image", "/RestoreHealth", "/Source:" + SOURCE_TOKEN, "/LimitAccess"], LONG_TIMEOUT, false, ZERO, true),
         new(SFC_SCANNOW, "sfc.exe", ["/scannow"], MEDIUM_TIMEOUT, false, ZERO),
         new(CHKDSK_SCAN, "chkdsk.exe", [SYSTEM_DRIVE_TOKEN, "/scan"], MEDIUM_TIMEOUT, false, ZERO),
-        new(CHKDSK_SCHEDULE, "chkntfs.exe", ["/C", SYSTEM_DRIVE_TOKEN], SHORT_TIMEOUT, true, ZERO),
+        new(CHKDSK_SCHEDULE, "fsutil.exe", ["dirty", "set", SYSTEM_DRIVE_TOKEN], SHORT_TIMEOUT, true, ZERO),
         new(FLUSH_DNS, "ipconfig.exe", ["/flushdns"], SHORT_TIMEOUT, false, ZERO),
         new(WINSOCK_RESET, "netsh.exe", ["winsock", "reset"], SHORT_TIMEOUT, true, ZERO),
     ];

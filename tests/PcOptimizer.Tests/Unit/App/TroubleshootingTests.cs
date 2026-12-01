@@ -85,7 +85,7 @@ public sealed class TroubleshootingTests
                 Assert.False(start.Environment.ContainsKey("DOTNET_STARTUP_HOOKS"));
             }
             var chk = runner.CreateStartInfo(RepairCommandCatalog.Find(RepairCommandCatalog.CHKDSK_SCHEDULE)!);
-            Assert.Equal(["/C", "C:"], chk.ArgumentList);
+            Assert.Equal(["dirty", "set", "C:"], chk.ArgumentList); Assert.EndsWith("fsutil.exe", chk.FileName, StringComparison.OrdinalIgnoreCase);
         }
         finally { Environment.SetEnvironmentVariable("DOTNET_STARTUP_HOOKS", null); }
     }
@@ -137,6 +137,39 @@ public sealed class TroubleshootingTests
         vm.SelectSymptomCommand.Execute(vm.Symptoms.Single(s => s.Id == TroubleshootingViewModel.ALL_TOOLS_ID));
         Assert.Equal(Catalog.Tools.Count, vm.Cards.Count); Assert.All(vm.Cards, c => Assert.Equal(c.Tool.Category, c.OrderText));
         var card = vm.Cards[0]; Assert.False(card.ShowSteps); card.ToggleStepsCommand.Execute(null); Assert.True(card.ShowSteps); Assert.StartsWith("1. ", card.Steps[0]);
+    }
+
+    /// <summary>주의 수준이거나 재부팅이 필요한 직접 실행 명령은 확인 창에서 승인해야 실행하고, 안전한 명령은 묻지 않습니다. 확인 창이 없으면 실행하지 않습니다.</summary>
+    [Fact]
+    public async Task CautionOrRebootCommandsRequireConfirmation()
+    {
+        // 없는 System32 경로라 승인해도 실제 명령은 시작되지 않고 ExecutableMissing으로 끝난다.
+        var missingSystem = Path.Combine(Path.GetTempPath(), "pco-missing-system32-" + Guid.NewGuid().ToString("N"));
+        TroubleshootingService Service() => new(new OperationCoordinator(), null, new RepairCommandRunner(null, missingSystem, "C:"),
+            () => throw new InvalidOperationException("Unexpected restore point"), _ => throw new InvalidOperationException("Unexpected process"), missingSystem);
+        var prompts = new List<string>(); var answer = false;
+        using var vm = new TroubleshootingViewModel(Catalog, Service(), new ImmediateUiDispatcher(), _ => true, _ => true, Links, confirm: text => { prompts.Add(text); return answer; });
+        vm.SelectSymptomCommand.Execute(vm.Symptoms.Single(s => s.Id == TroubleshootingViewModel.ALL_TOOLS_ID));
+        ToolCardViewModel Card(string command) => vm.Cards.Single(c => c.Tool.Command == command);
+        foreach (var (command, reboot) in new[] { (RepairCommandCatalog.WINSOCK_RESET, true), (RepairCommandCatalog.CHKDSK_SCHEDULE, true), (RepairCommandCatalog.SFC_SCANNOW, false), (RepairCommandCatalog.DISM_RESTORE_HEALTH, false) })
+        {
+            prompts.Clear();
+            await Card(command).ActCommand.ExecuteAsync(null);
+            var prompt = Assert.Single(prompts);
+            Assert.Contains(Card(command).Tool.Caution, prompt); Assert.EndsWith("실행할까요?", prompt);
+            Assert.Equal(reboot, prompt.Contains("다시 시작", StringComparison.Ordinal));
+            Assert.Contains("실행하지 않았어요", vm.Status); Assert.Null(vm.ResultText); Assert.False(vm.IsRunning);
+        }
+        answer = true; prompts.Clear();
+        await Card(RepairCommandCatalog.WINSOCK_RESET).ActCommand.ExecuteAsync(null);
+        Assert.Single(prompts); Assert.Contains("해당 명령이 없어요", vm.ResultText);
+        prompts.Clear();
+        await Card(RepairCommandCatalog.FLUSH_DNS).ActCommand.ExecuteAsync(null);
+        Assert.Empty(prompts); Assert.Contains("해당 명령이 없어요", vm.ResultText);
+        using var withoutConfirm = new TroubleshootingViewModel(Catalog, Service(), new ImmediateUiDispatcher(), _ => true, _ => true, Links);
+        withoutConfirm.SelectSymptomCommand.Execute(withoutConfirm.Symptoms.Single(s => s.Id == TroubleshootingViewModel.ALL_TOOLS_ID));
+        await withoutConfirm.Cards.Single(c => c.Tool.Command == RepairCommandCatalog.WINSOCK_RESET).ActCommand.ExecuteAsync(null);
+        Assert.Contains("실행하지 않았어요", withoutConfirm.Status); Assert.Null(withoutConfirm.ResultText);
     }
 
     /// <summary>설치 미디어 폴더는 sources\install.wim(esd)이 있을 때만 /Source 값으로 바뀌고, 상대 경로·UNC·와일드카드는 거절합니다.</summary>
