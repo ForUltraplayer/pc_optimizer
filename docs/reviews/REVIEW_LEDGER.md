@@ -31,6 +31,13 @@
 | REV-016 | P1(Task 10 선행) | 검증 완료(UI·backend) | Task 9→10 사용자 범위 | SP4 Task 10 `0c80a8b`: UI `CanOpenCacheTools`에 !IsSystemOnly, `SystemCacheToolBackend(limitToSystemScope)`가 Locate·Inspect·Clear를 관측 전 `UserScopeExcluded`로 거절. 승격 거절 제거는 이후 `34670c5` |
 | REV-017 | P2 | 검증 완료(현재 UI 경로) | SP4 사양 수집 | SP4 Task 13 `3d286be`: 살아 있는 사양 프로브 Task를 probeId별 보관·재호출 차단, `Spec.IsDraining`으로 검사·정리 차단, 검사 종료 중(HasDrainingNote)엔 사양 새로 고침 차단. 최종 리뷰 후속 `ec3547e`: 프로브를 Task.Run으로 시작(이전에는 동기 실제 프로브에 추적이 적용되지 않았음) |
 | REV-018 | P2 | 검증 완료(UI 경계) | SP4 실행 상호 배제 | SP4 Task 10 `0c80a8b`: `CanOpenCacheTools`에 !Spec.IsLoading, IsLoading 변경 시 CanOpenCacheTools 알림. SP4 Task 13 `3d286be`: `CanOpenCacheTools`·`CanStartScan`에 `!Spec.IsDraining` 관문·변경 알림 추가 |
+| REV-019 | P2 | 수정됨·재검증 대기 | 문제 해결 도구함 | 재부팅 검사 예약을 `chkntfs /C`(dirty 볼륨만 검사)에서 `fsutil dirty set`으로 교체, 카드 설명·주의 갱신 |
+| REV-020 | P1 | 수정됨·재검증 대기 | 문제 해결 도구함 | 주의 수준·재부팅 필요 직접 실행 명령에 예/아니요 확인 창 추가(확인 창 미연결 시 미실행) |
+| REV-021 | P2 | 수정됨·재검증 대기 | 파일 정리 미리보기 | 사라진·접근 거부 항목만 제외, 예산(2만 개·15초) 초과 시 부분 미리보기 |
+| REV-022 | P3 | 수정됨·재검증 대기 | CI | windows-latest 빌드·Smoke·Online·ToolSmoke 제외 단위 테스트 워크플로 추가 |
+| REV-023 | P3 | 수정됨·재검증 대기 | 문서 | README.en.md 추가, 두 README 상단 상호 링크 |
+| REV-024 | P2 | 수정됨·재검증 대기 | 규칙 스냅샷 | `rules/supplement.ini` SHA-256이 `rules/sources.json` 기록값과 불일치(기준 커밋 `fb5be8c`). 공개 전 머리 주석 작성자 치환 뒤 해시 미갱신이 원인, 기록값 갱신 |
+| REV-025 | P3 | 범위 결정 필요 | CI | 간헐 실패 5건 원인 미확정, `Category=Flaky` 표시 후 CI에서만 제외(`docs/ci-test-exclusions.md`) |
 
 ## REV-001 — 보호 경로와 스캔 경로의 검증 정책을 분리
 
@@ -879,3 +886,40 @@
 - EXE FileVersion **0.2.2.0**, ProductVersion **`0.2.2+ac4bb57b2a55f8d98e4252aa04d296f662d38cc2`**. ZIP **59,875,201 bytes**, SHA-256 **`25431FBC128BAA9CDB84009BA3289BA91AAB8A6A1992B0797F68980ABA3EBE37`**. ZIP과 .sha256 첨부2개.
 - 인증 없는 GitHub API로 저장소 Public, `releases/latest` tag=v0.2.2, draft=false, prerelease=false 확인. 두 첨부의 크기·GitHub digest가 각각 로컬 파일과 일치한다. 원격 tag의 peeled commit도 제품 커밋과 일치한다.
 - 기존 릴리즈·태그·ZIP·실행 중 앱은 보존했다. 이 후속 문서 커밋은 제품/태그/ZIP 내용을 바꾸지 않는다. 기존 REV 상태와 미검증 실기 범위를 유지한다.
+
+## 2026-12-01 공개 저장소 정적 점검 대응 (Claude Opus 5.5 구현자, 구현 세션 자체 검증)
+
+- 배경: 소유자가 공개 저장소 정적 점검의 고위험·실제 결함 항목과 문서 보충을 승인하였음
+- 기준: `origin/codex/sp1-actions` `fb5be8c` 위 작업 트리, 미커밋 상태로 인계함
+- 점검 결과의 줄 번호 중 `FileCleanupAdapter.cs:172,186-189`는 현재 파일(151줄)과 맞지 않았음. 같은 동작(예산 초과·항목 오류 시 전체 실패)이 67·81-86행에 있어 지적 내용은 사실로 판단함
+
+| ID | 대응 | 변경 파일 | 회귀 테스트 |
+|---|---|---|---|
+| REV-019 | Microsoft 문서 확인: `chkntfs /c`는 "dirty 볼륨에서만 chkdsk 실행", `fsutil dirty set`은 다음 재시작 시 autochk 검사·복구. 카드 의도(다음 부팅 때 검사·복구)에 맞춰 명령 교체, 취소 불가 주의 추가 | `RepairCommandCatalog.cs`, `rules/troubleshooting-tools.json` | `StartInfoIsFixedAndShellFree`(인자 `dirty set C:`·`fsutil.exe`), `CatalogExecutablesExistOnThisWindows` |
+| REV-020 | `Safety != Safe` 또는 재부팅 필요(카드·카탈로그 중 하나) 명령은 이름·설명·주의·재부팅 안내 문구로 확인. `CacheToolsWindow`와 같은 `MessageBox` 예/아니요(기본 아니요) | `TroubleshootingViewModel.cs`, `App.xaml.cs` | `CautionOrRebootCommandsRequireConfirmation` |
+| REV-021 | 파일·경로 없음(Win32 2·3)·접근 거부(5)·BCL 열거/속성 조회의 접근 거부만 항목 제외. 링크·형식 변경(`UnauthorizedAccessException`), 분류되지 않은 IO 오류, 다른 볼륨, 루트 실패는 기존대로 계획 미발급. 예산 초과 시 확인한 파일만 고정하고 요약에 한도 표시 | `FileCleanupAdapter.cs`, `FileCleanupContracts.cs` | `BudgetExceededProducesPartialPreview`(2), `VanishedOrDeniedEntriesAreExcludedIndividually`, `UnclassifiedOrTamperErrorsStillFailClosed`(2), `CrossVolumeInspectionCannotPrepare` |
+| REV-022 | `actions/checkout@v7`·`actions/setup-dotnet@v6`(GitHub API 최신 릴리스 확인), `permissions: contents: read`. `--locked-mode` 미사용(아래 한계) | `.github/workflows/ci.yml` | 미실행(원격 게시 전) |
+| REV-023 | 현재 README.md 기준 영어판 작성, 상단 상호 링크 한 줄 | `README.en.md`, `README.md` | 해당 없음 |
+
+- RED: 기준 커밋 별도 작업 트리에 새 테스트를 넣어 실행하였음. `BudgetExceededProducesPartialPreview`(2)·`VanishedOrDeniedEntriesAreExcludedIndividually`는 계획 미발급으로 실패, `CautionOrRebootCommandsRequireConfirmation`은 `Assert.Single() Failure: The collection was empty`, `StartInfoIsFixedAndShellFree`는 인자 불일치로 실패함. 실패 유지 테스트(`UnclassifiedOrTamperErrorsStillFailClosed`·`CrossVolumeInspectionCannotPrepare`)는 기준·수정본 모두 통과함
+- 기존 `IncompleteOrCrossVolumeInspectionCannotPrepare(budget: true)`의 "예산 초과 시 계획 미발급" 단언은 승인된 동작 변경으로 `BudgetExceededProducesPartialPreview`로 대체하고, 다른 볼륨 사례는 `CrossVolumeInspectionCannotPrepare`로 보존함
+- 검증(이 PC, SDK 10.0.404): `dotnet build PcOptimizer.sln -c Release --no-restore -p:OutputPath=bin/ReleaseAudit/` 경고 0·오류 0, 관련 테스트 102/102 통과
+- 검증: `--filter "Category!=Smoke&Category!=Online&Category!=ToolSmoke"` 전체 1,773개 중 3회 실행에서 1,765~1,767개 통과. 결정적 실패 5건(REV-024)과 실행마다 바뀌는 1~3건(`ScrollChainTests`·`PcSpecTests`·`MainViewModelTests`)이며, 후자는 단독 3회 실행 65/65 통과. 기준 커밋도 같은 조건에서 1,761/1,768(REV-024 5건 + `ScrollChainTests` 2건)임
+- 한계: 커밋된 `src/PcOptimizer.App/packages.lock.json`의 `Microsoft.NET.ILLink.Tasks` 10.0.12가 SDK 10.0.404의 10.0.15와 달라 `--locked-mode` 복원이 NU1004로 실패함. 로컬 일반 복원으로 바뀐 잠금 파일은 되돌렸음
+- 한계: CI는 REV-024가 해결될 때까지 실패할 것으로 예상됨. windows-latest 이미지의 SDK 선택과 `MdSched.exe` 존재(`CatalogExecutablesExistOnThisWindows`)는 미확인임
+- 미검증: 실제 `fsutil dirty set` 실행과 재부팅 검사, 실제 확인 창 표시, 실제 파일 시스템의 접근 거부·사라짐 경로(Smoke 미실행)
+
+## 2026-12-01 CI 실패 요인 정리 (Claude Opus 5.5 구현자, 구현 세션 자체 검증)
+
+| ID | 대응 | 변경 파일 | 근거 |
+|---|---|---|---|
+| REV-024 | `sources.json`의 supplement 해시를 현재 파일 값 `8a624f51…`로 갱신 | `rules/sources.json` | `ad306c2`·`c6a581b` 두 커밋 모두 파일 해시와 기록값이 다르고, 머리 주석의 `ForUltraplayer`를 공개 전 개인 식별자로 되돌리면 두 커밋의 기록값과 각각 일치함. 자체 규칙이라 외부 원본은 없으며 공개 저장소 파일이 정본임 |
+| 잠금 복원 | `global.json` 10.0.401·`latestPatch` → 10.0.404·`patch`, App 잠금 파일 `Microsoft.NET.ILLink.Tasks` 10.0.12 → 10.0.15, CI를 `--locked-mode`로 복귀 | `global.json`, `src/PcOptimizer.App/packages.lock.json`, `.github/workflows/ci.yml`, `README.md`, `README.en.md`, `docs/HANDOFF.md` | 공식 releases.json: SDK 10.0.401 = 런타임 10.0.12, 10.0.404 = 10.0.15, 10.0.402~404 모두 보안 릴리스. 자체 포함 배포라 10.0.401 고정은 보안 수정 전 런타임 배포가 됨. `latestPatch`는 setup-dotnet이 최고 패치를 설치해 잠금 파일과 다시 어긋나므로 `patch`(선언 버전 우선)로 변경 |
+| REV-025 | 5개 테스트에 `[Trait("Category", "Flaky")]`, CI 필터에만 `Category!=Flaky` 추가. 본문·단언 미변경, 로컬 기본 필터에서는 실행 | 테스트 3파일, `.github/workflows/ci.yml`, `docs/ci-test-exclusions.md`, `README.md`, `README.en.md` | 수정 후 단위 전체 6회(동시 실행 3회 포함)와 CPU 부하 30회에서 재현 0회. 원인 미확정이라 지시에 따라 CI 제외. 상세는 `docs/ci-test-exclusions.md` |
+
+- 검증(이 PC, SDK 10.0.404): `dotnet restore PcOptimizer.sln --locked-mode` 오류 0, `dotnet restore src/PcOptimizer.App/PcOptimizer.App.csproj -p:PublishProfile=win-x64 --locked-mode` 통과
+- 검증: Release 빌드 경고 0 · 오류 0
+- 검증: CI 필터(`...&Category!=Flaky`) 2회 1,768/1,768 통과, 로컬 필터 2회 1,773/1,773 통과, `Category=Flaky` 5/5 통과
+- 검증: RuleCatalogLoader 4건·AppGroupResolver 1건 결정적 실패가 해시 갱신 뒤 통과함
+- 한계: windows-latest 실제 CI 실행은 원격 게시 전이라 미확인임. `patch` 정책에서 10.0.404가 없는 PC는 같은 대역 최신 패치로 넘어가 잠금 복원이 다시 NU1004로 실패할 수 있음
+- 한계: SDK 고정 버전을 올릴 때는 `dotnet restore --force-evaluate`로 잠금 파일을 함께 갱신해야 함

@@ -1,5 +1,7 @@
 # PC Optimizer 0.2.2 — Windows 11 x64
 
+[English](README.en.md)
+
 기존 Windows·제조사·패키지 도구를 한 화면에서 연결하는 진단 앱입니다. LLM은 필요하지 않습니다. 진단은 조회 전용이며, 정리는 별도 화면에서 대상 확인과 사용자 확인 후에만 실행합니다.
 
 0.2.2는 **유틸리티 공식 다운로드 바로가기 19개를 추가**했습니다. 글의 본문 15개와 소개된 대안 6개를 반영했고, 기존 HWiNFO·CrystalDiskInfo를 재사용해 외부 도구 카드가 총34개입니다. 용도·사용법·무료 범위·업무용 조건을 카드에서 확인합니다.
@@ -35,7 +37,7 @@ Squirrel 버전 폴더, NuGet 전역 패키지, 드라이버 설치, 보안 설�
 
 ## 개발·검증
 
-.NET SDK 10.0.401을 사용합니다.
+.NET SDK 10.0.404를 사용합니다(`global.json` 고정). SDK를 올리면 `dotnet restore --force-evaluate`로 잠금 파일도 갱신합니다.
 
 ```powershell
 dotnet build -c Release
@@ -44,6 +46,7 @@ dotnet test tests/PcOptimizer.Tests -c Release --no-build --filter "Category!=Sm
 
 - `Category=Smoke`: 실제 PC 조회 및 소유한 임시 캐시/링크 fixture 검사. WMI·링크 생성 권한과 npm/dotnet 설치가 필요합니다.
 - `Category=Online`: 실제 NVIDIA·WUA 검색, 설치 없음.
+- `Category=Flaky`: 원인을 확정하지 못한 간헐 실패 테스트. 위 명령에서는 실행하고 CI에서만 제외합니다([목록·이유](docs/ci-test-exclusions.md)).
 - `Category=ToolSmoke`: `PCOPTIMIZER_TEST_PYTHON`에 Python 실행 파일을 명시한 pip fixture 정리 검증. 제품의 기본 검사에는 사용하지 않습니다.
 - `PCOPTIMIZER_UI_ARTIFACTS`: 선택적으로 렌더링 테스트 PNG 저장 폴더를 지정합니다.
 
