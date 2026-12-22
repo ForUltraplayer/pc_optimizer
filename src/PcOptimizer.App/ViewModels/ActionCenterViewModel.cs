@@ -158,8 +158,11 @@ public sealed partial class ActionCenterViewModel : ObservableObject, IDisposabl
     public bool HasResult => Result is not null;
     /// <summary>현재 작업 또는 다른 검사 때문에 변경을 시작할 수 없는지 여부입니다.</summary>
     public bool IsBlocked => IsWorking || IsLoading || _workflow.Operations.State.IsBusy;
+    /// <summary>실행을 시작한 뒤 실제 종료를 아직 확인하지 못했는지 여부입니다. 변경이 없는 대상 확인·미리보기는 포함하지 않습니다.</summary>
+    public bool IsExecuting => _executing is not null;
     /// <summary>메인 화면에서도 진행/결과 안내를 보존합니다.</summary>
-    public string Overview => IsWorking ? "조치가 진행 중입니다. 창을 닫아도 종료 확인을 계속합니다." : Result?.Title ?? HistoryStatus;
+    public string Overview => IsExecuting ? "조치가 진행 중입니다. 실제 종료를 확인할 때까지 앱을 닫을 수 없습니다."
+        : IsWorking ? "조치 대상을 확인하고 있습니다." : Result?.Title ?? HistoryStatus;
 
     partial void OnIsWorkingChanged(bool value) { CurrentFeedback.IsWorking = value; NotifyGates(); }
     partial void OnIsLoadingChanged(bool value) => NotifyGates();
@@ -387,6 +390,13 @@ public sealed partial class ActionCenterViewModel : ObservableObject, IDisposabl
         catch (AggregateException) { /* 서비스의 실제 종료/결과 관측은 계속한다. */ }
         Status = "중단을 요청했습니다. 실제 종료가 확인될 때까지 기다려 주세요.";
         NotifyGates();
+    }
+    /// <summary>메인 창 닫기 시 중단을 요청하며 서비스·설정 복구를 포함한 실제 종료까지 기다리게 합니다.</summary>
+    public void RequestClose()
+    {
+        if (!IsExecuting) { return; }
+        Cancel();
+        Status = "중단을 요청했습니다. 실제 종료와 복구 결과를 확인한 뒤 앱을 닫을 수 있습니다.";
     }
     /// <summary>앱 시작/창 열기/사용자 갱신 때 목록을 읽습니다. 복구는 자동 실행하지 않습니다.</summary>
     [RelayCommand(CanExecute = nameof(CanPrepare))]

@@ -75,7 +75,7 @@ public sealed class UpdateMaintenanceTests
         public void MarkStarted() => Starts++;
         public void Track(Task task) { }
     }
-    private sealed class Platform(ActionCenterTests.Store store) : IUpdateServicePlatform
+    internal sealed class Platform(ActionCenterTests.Store store) : IUpdateServicePlatform
     {
         internal readonly Dictionary<UpdateService, UpdateServiceState> States = new() { [UpdateService.WindowsUpdate] = UpdateServiceState.Running, [UpdateService.Bits] = UpdateServiceState.Running };
         internal int Changes, FailStop, Stops; internal bool FailRestore;

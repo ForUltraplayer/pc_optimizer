@@ -31,13 +31,14 @@
 | REV-016 | P1(Task 10 선행) | 검증 완료(UI·backend) | Task 9→10 사용자 범위 | SP4 Task 10 `0c80a8b`: UI `CanOpenCacheTools`에 !IsSystemOnly, `SystemCacheToolBackend(limitToSystemScope)`가 Locate·Inspect·Clear를 관측 전 `UserScopeExcluded`로 거절. 승격 거절 제거는 이후 `34670c5` |
 | REV-017 | P2 | 검증 완료(현재 UI 경로) | SP4 사양 수집 | SP4 Task 13 `3d286be`: 살아 있는 사양 프로브 Task를 probeId별 보관·재호출 차단, `Spec.IsDraining`으로 검사·정리 차단, 검사 종료 중(HasDrainingNote)엔 사양 새로 고침 차단. 최종 리뷰 후속 `ec3547e`: 프로브를 Task.Run으로 시작(이전에는 동기 실제 프로브에 추적이 적용되지 않았음) |
 | REV-018 | P2 | 검증 완료(UI 경계) | SP4 실행 상호 배제 | SP4 Task 10 `0c80a8b`: `CanOpenCacheTools`에 !Spec.IsLoading, IsLoading 변경 시 CanOpenCacheTools 알림. SP4 Task 13 `3d286be`: `CanOpenCacheTools`·`CanStartScan`에 `!Spec.IsDraining` 관문·변경 알림 추가 |
-| REV-019 | P2 | 수정됨·재검증 대기 | 문제 해결 도구함 | 재부팅 검사 예약을 `chkntfs /C`(dirty 볼륨만 검사)에서 `fsutil dirty set`으로 교체, 카드 설명·주의 갱신 |
-| REV-020 | P1 | 수정됨·재검증 대기 | 문제 해결 도구함 | 주의 수준·재부팅 필요 직접 실행 명령에 예/아니요 확인 창 추가(확인 창 미연결 시 미실행) |
-| REV-021 | P2 | 수정됨·재검증 대기 | 파일 정리 미리보기 | 사라진·접근 거부 항목만 제외, 예산(2만 개·15초) 초과 시 부분 미리보기 |
+| REV-019 | P2 | 수정됨·재검증 대기 | 문제 해결 도구함 | 재부팅 검사 예약을 `chkntfs /C`(dirty 볼륨만 검사)에서 `fsutil dirty set`으로 교체, 카드 설명·주의 갱신. 2026-12-22 명령 구성과 공식 문서 확인, 실제 재부팅 검사 미확인 |
+| REV-020 | P1 | 검증 완료(화면 모델) | 문제 해결 도구함 | 주의 수준·재부팅 필요 직접 실행 명령에 예/아니요 확인 창 추가(확인 창 미연결 시 미실행). 2026-12-22 재검증, 실제 확인 창 표시 미확인 |
+| REV-021 | P2 | 검증 완료 | 파일 정리 미리보기 | 사라진·접근 거부 항목만 제외, 예산(2만 개·15초) 초과 시 부분 미리보기. 2026-12-22 임시 폴더 실제 파일로 재검증 |
 | REV-022 | P3 | 수정됨·재검증 대기 | CI | windows-latest 빌드·Smoke·Online·ToolSmoke 제외 단위 테스트 워크플로 추가 |
 | REV-023 | P3 | 수정됨·재검증 대기 | 문서 | README.en.md 추가, 두 README 상단 상호 링크 |
 | REV-024 | P2 | 수정됨·재검증 대기 | 규칙 스냅샷 | `rules/supplement.ini` SHA-256이 `rules/sources.json` 기록값과 불일치(기준 커밋 `fb5be8c`). 공개 전 머리 주석 작성자 치환 뒤 해시 미갱신이 원인, 기록값 갱신 |
 | REV-025 | P3 | 범위 결정 필요 | CI | 간헐 실패 5건 원인 미확정, `Category=Flaky` 표시 후 CI에서만 제외(`docs/ci-test-exclusions.md`) |
+| REV-026 | P1 | 수정됨·재검증 대기 | 메인 창 닫기 | 조치 실행 중 메인 창이 닫혀 업데이트 서비스 복구가 실행되지 않을 수 있는 문제. 닫기 시 중단 요청, 실제 종료 확인 뒤 닫기 허용 |
 
 ## REV-001 — 보호 경로와 스캔 경로의 검증 정책을 분리
 
@@ -923,3 +924,39 @@
 - 검증: RuleCatalogLoader 4건·AppGroupResolver 1건 결정적 실패가 해시 갱신 뒤 통과함
 - 한계: windows-latest 실제 CI 실행은 원격 게시 전이라 미확인임. `patch` 정책에서 10.0.404가 없는 PC는 같은 대역 최신 패치로 넘어가 잠금 복원이 다시 NU1004로 실패할 수 있음
 - 한계: SDK 고정 버전을 올릴 때는 `dotnet restore --force-evaluate`로 잠금 파일을 함께 갱신해야 함
+
+## 2026-12-22 배포 전 재검증과 조치 중 창 닫기 수정 (Claude Opus 5.6, 이전 구현과 다른 세션)
+
+- 기준: `origin/codex/sp1-actions` `270d982` 위 작업 트리에서 검증함
+- 소유자가 REV-019 · 020 · 021 재검증과 창 닫기 수정을 승인하였음. 버전 변경과 릴리스는 범위에 없음
+
+| ID | 수정 제거 시 | 현재 코드 | 근거 · 한계 |
+|---|---|---|---|
+| REV-019 | `StartInfoIsFixedAndShellFree` 실패(`/C C:`) | 통과 | Microsoft Learn [chkntfs](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/chkntfs) `/c`: dirty 볼륨만 chkdsk<br>[fsutil dirty](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-dirty) `set`: 다음 재시작 시 autochk 검사<br>실제 명령 · 재부팅 미실행 |
+| REV-020 | `CautionOrRebootCommandsRequireConfirmation` 실패(확인 0회) | 통과 | 직접 실행 8종 중 caution 5종 확인 대상, safe 3종(복원 지점 · chkdsk 온라인 검사 · DNS 캐시) 제외<br>실제 확인 창 표시 미확인 |
+| REV-021 | `BudgetExceededProducesPartialPreview`(2) · `VanishedOrDeniedEntriesAreExcludedIndividually` 실패 | 통과 | 저장소 밖 임시 시험: 실제 임시 폴더에서 파일 사라짐 · 목록 거부 · 전체 거부 3종이 v0.2.2 코드에서 `PreparationFailed`, 현재 코드에서 정리 완료<br>독점 사용 중 파일은 두 코드 모두 `Partial` |
+
+- 수정 제거 시험은 저장소 밖 사본에서 하였음. `FileCleanupAdapter.cs` · `RepairCommandCatalog.cs`는 v0.2.2 내용으로 바꾸고, 확인 창은 확인 조건만 무효화하였음
+- REV-019는 다음 부팅 때의 실제 검사를 관측하지 않아 재검증 대기로 유지함
+- REV-021 실제 파일 시험은 일반 권한에서 하였음. 앱이 실제로 쓰는 관리자 권한에서는 미확인임
+- REV-019 · 020 · 021에서 추가 결함을 찾지 못하여 해당 코드는 바꾸지 않았음
+
+### REV-026 — 조치 실행 중 메인 창 닫기
+
+| 항목 | 수정 전 > 수정 후 |
+|---|---|
+| 조치 실행 중 닫기 | 바로 닫힘 > 중단 요청, 조치 화면 이동, 실제 종료 확인 전 닫기 취소 |
+| 대상 확인 · 미리보기 중 닫기 | 닫힘 > 변경 없음 |
+| 메인 화면 안내 | "창을 닫아도 종료 확인을 계속합니다" > "실제 종료를 확인할 때까지 앱을 닫을 수 없습니다" |
+
+- 원인: `MainWindow` 닫기 처리가 주사율 시험과 문제 해결 명령만 확인하였음. 앱은 `OnMainWindowClose`로 끝나므로 `UpdateServiceMaintenance`의 `finally` 복구가 실행되지 않을 수 있음
+- 변경 파일: `ActionCenterViewModel.cs`(`IsExecuting` · `RequestClose`), `MainWindow.xaml.cs`, `README.md`, `README.en.md`, 테스트 `MainWindowLayoutTests.cs` · `ActionCenterTests.cs` · `UpdateMaintenanceTests.cs`
+- 수정 전 실패: `ClosingDuringUpdateCleanupRestoresServicesFirst`(서비스 대역 중지 중 창 닫힘), `ClosingDuringActionRequestsStopAndWaitsForActualExit`(안내 문구). 수정 후 `ClosingBeforeExecutionIsNotBlocked`(2) 포함 4/4 통과함
+- 검증(이 PC, SDK 10.0.405): Release 빌드 경고 0 · 오류 0, README 기본 필터(Flaky 포함) 1,777/1,777 통과함
+- 한계: 취소에 응하지 않는 조치는 실제 종료 전까지 앱을 닫을 수 없음. 조치가 끝난 직후 다른 검사가 공용 작업 관문을 먼저 잡으면 그 검사가 끝날 때까지 닫기가 막힐 수 있음. 작업 관리자 강제 종료, 전원 차단, Windows 종료 · 로그오프 중 복구는 보장하지 않음
+- 미검증: 실제 창의 X 버튼 조작, 실제 wuauserv · BITS 중지와 복구
+
+### 배포 전 확인 사항
+
+- SDK 10.0.405만 있는 PC에서 `dotnet restore PcOptimizer.sln --locked-mode`가 NU1004로 실패함(`Microsoft.NET.ILLink.Tasks` 잠금 10.0.15, SDK 요구 10.0.16). `tools/package.ps1`도 같은 잠금 복원을 쓰므로 배포 전에 SDK 10.0.404 설치 또는 `global.json`과 잠금 파일 갱신 중 하나를 정해야 함
+- 이번 빌드와 테스트는 저장소 밖 MSBuild 설정으로 캐시의 10.0.15를 지정하여 실행하였으며, 잠금 파일은 바꾸지 않았음

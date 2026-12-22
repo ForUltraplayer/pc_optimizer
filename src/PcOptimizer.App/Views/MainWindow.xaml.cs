@@ -102,6 +102,8 @@ public partial class MainWindow : FluentWindow
         {
             if (_displayTrials?.IsWorking == true) { _displayTrials.RequestClose(); e.Cancel = true; }
             if (_troubleshooting?.IsRunning == true) { viewModel.CurrentPage = MainPage.Troubleshooting; e.Cancel = true; }
+            // 여기서 닫으면 프로세스가 끝나 중지한 서비스나 바꾸던 설정의 복구가 실행되지 않는다.
+            if (viewModel.Actions is { IsExecuting: true } running) { running.RequestClose(); viewModel.CurrentPage = MainPage.Actions; e.Cancel = true; }
         };
         Closed += (_, _) => { _displayTrials?.Dispose(); _troubleshooting?.Dispose(); advanced?.Dispose(); viewModel.Dispose(); };
     }

@@ -82,6 +82,107 @@ public sealed class MainWindowLayoutTests
             }
         });
     }
+    /// <summary>조치 실행 중 창 닫기는 중단 요청으로 바꾸고, 늦은 실제 종료까지 확인된 뒤에만 닫습니다.</summary>
+    [Fact]
+    public void ClosingDuringActionRequestsStopAndWaitsForActualExit()
+    {
+        ActionCenterLayoutTests.RunOnSta(async () =>
+        {
+            var adapter = new ActionCenterTests.Adapter { Release = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+            var gate = new PcOptimizer.Core.Actions.OperationCoordinator();
+            var rescan = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var actions = new ActionCenterViewModel(new ActionWorkflow(gate, new ActionCenterTests.Store(), () => ActionCenterTests.Session, [adapter], []),
+                new WpfUiDispatcher(Dispatcher.CurrentDispatcher), () => { rescan.TrySetResult(); return Task.CompletedTask; });
+            using var vm = CreateScannedViewModel(actions: actions);
+            var window = new MainWindow(vm); var closed = false; window.Closed += (_, _) => closed = true;
+            try
+            {
+                await actions.PrepareAsync(PcOptimizer.Core.Actions.ActionId.Power, ActionCenterTests.Target);
+                var execute = actions.ExecuteCommand.ExecuteAsync(null);
+                await adapter.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.Contains("닫을 수 없습니다", actions.Overview);
+                window.Close();
+                Assert.False(closed); Assert.True(gate.State.IsBusy);
+                Assert.Equal(MainPage.Actions, vm.CurrentPage);
+                Assert.Contains("닫을 수 있습니다", actions.Status);
+                await execute.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.True(actions.Result!.IsDraining); // 취소에 응하지 않는 작업도 실제 종료 전에는 닫지 않는다.
+                window.Close();
+                Assert.False(closed);
+                adapter.Release.TrySetResult();
+                await rescan.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.False(actions.IsWorking);
+                window.Close();
+                Assert.True(closed);
+            }
+            finally { adapter.Release.TrySetResult(); if (!closed) { window.Close(); } }
+        });
+    }
+    /// <summary>업데이트 정리 중 창을 닫아도 중지한 서비스를 모두 복구한 뒤에만 닫습니다. 서비스는 대역이며 실제 서비스를 제어하지 않습니다.</summary>
+    [Fact]
+    public void ClosingDuringUpdateCleanupRestoresServicesFirst()
+    {
+        ActionCenterLayoutTests.RunOnSta(async () =>
+        {
+            var store = new ActionCenterTests.Store(); var services = new UpdateMaintenanceTests.Platform(store);
+            var session = PcOptimizer.Probes.Actions.SystemActionSession.Read();
+            var adapter = new UpdateCleanupAdapter(new(store, services, () => session));
+            var rescan = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var actions = new ActionCenterViewModel(new ActionWorkflow(new PcOptimizer.Core.Actions.OperationCoordinator(), store, () => session, [adapter], []),
+                new WpfUiDispatcher(Dispatcher.CurrentDispatcher), () => { rescan.TrySetResult(); return Task.CompletedTask; });
+            using var vm = CreateScannedViewModel(actions: actions);
+            var window = new MainWindow(vm); var closed = false; window.Closed += (_, _) => closed = true;
+            try
+            {
+                await actions.PrepareAsync(PcOptimizer.Core.Actions.ActionId.WindowsUpdateCache, new PcOptimizer.Core.Actions.ActionTarget.Files("fixture"));
+                var execute = actions.ExecuteCommand.ExecuteAsync(null);
+                await adapter.Working.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.All(services.States.Values, s => Assert.Equal(PcOptimizer.Probes.Actions.SystemCleanup.UpdateServiceState.Stopped, s));
+                window.Close();
+                Assert.False(closed);
+                await execute.WaitAsync(TimeSpan.FromSeconds(5));
+                await rescan.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.All(services.States.Values, s => Assert.Equal(PcOptimizer.Probes.Actions.SystemCleanup.UpdateServiceState.Running, s));
+                Assert.DoesNotContain(store.Catalog.Records, r => r.NeedsRecovery);
+                window.Close();
+                Assert.True(closed);
+            }
+            finally { actions.CancelCommand.Execute(null); if (!closed) { window.Close(); } }
+        });
+    }
+    /// <summary>변경을 시작하지 않은 대상 확인·미리보기는 창 닫기를 막지 않습니다.</summary>
+    [Theory] [InlineData(true)] [InlineData(false)]
+    public void ClosingBeforeExecutionIsNotBlocked(bool preparing)
+    {
+        ActionCenterLayoutTests.RunOnSta(async () =>
+        {
+            var adapter = new ActionCenterTests.Adapter { PrepareRelease = preparing ? new(TaskCreationOptions.RunContinuationsAsynchronously) : null };
+            using var actions = ActionCenterTests.Create(adapter);
+            using var vm = CreateScannedViewModel(actions: actions);
+            var window = new MainWindow(vm); var closed = false; window.Closed += (_, _) => closed = true;
+            var prepare = actions.PrepareAsync(PcOptimizer.Core.Actions.ActionId.Power, ActionCenterTests.Target);
+            if (!preparing) { await prepare.WaitAsync(TimeSpan.FromSeconds(5)); }
+            Assert.Equal(preparing, actions.IsWorking); Assert.Equal(!preparing, actions.HasPreview);
+            Assert.DoesNotContain("닫을 수 없습니다", actions.Overview);
+            window.Close();
+            Assert.True(closed);
+            adapter.PrepareRelease?.TrySetResult(); await prepare.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(0, adapter.Executions);
+        });
+    }
+    private sealed class UpdateCleanupAdapter(PcOptimizer.Probes.Actions.SystemCleanup.UpdateServiceMaintenance maintenance) : PcOptimizer.Core.Actions.IActionAdapter
+    {
+        internal readonly TaskCompletionSource Working = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public PcOptimizer.Core.Actions.ActionDefinition Definition => new(PcOptimizer.Core.Actions.ActionId.WindowsUpdateCache, PcOptimizer.Core.Actions.ActionScope.System);
+        public Task<PcOptimizer.Core.Actions.ActionPreview?> PrepareAsync(PcOptimizer.Core.Actions.ActionTarget target, bool restore, CancellationToken ct)
+            => Task.FromResult<PcOptimizer.Core.Actions.ActionPreview?>(new(target, "fixture", "fixture"));
+        public Task<PcOptimizer.Core.Actions.ActionResult> ExecuteAsync(PcOptimizer.Core.Actions.ActionPlan plan, PcOptimizer.Core.Actions.IActionExecution execution, CancellationToken ct)
+            => maintenance.RunAsync(plan, execution, async (_, token) =>
+            {
+                Working.TrySetResult(); await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                throw new InvalidOperationException("unreachable");
+            }, () => { }, ct);
+    }
     /// <summary>탭마다 보던 위치를 복원하고 빠른 탭 전환과 명시적인 대상 확인을 구분합니다.</summary>
     [Fact]
     public void NavigationRestoresEachPageAndInlineConfirmationKeepsPosition()

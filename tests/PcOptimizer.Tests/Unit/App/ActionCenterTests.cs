@@ -250,9 +250,13 @@ public sealed class ActionCenterTests
         internal int Executions;
         internal TaskCompletionSource Entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource? Release;
+        internal TaskCompletionSource? PrepareRelease;
         internal string TargetLabel = "fixture target";
-        public Task<ActionPreview?> PrepareAsync(ActionTarget target, bool restore, CancellationToken ct)
-            => Task.FromResult<ActionPreview?>(new(target, "선택한 설정을 적용합니다.", "전력 소비가 달라질 수 있습니다.", new(TargetLabel, "현재 상태를 다시 확인합니다.", 4096, false)));
+        public async Task<ActionPreview?> PrepareAsync(ActionTarget target, bool restore, CancellationToken ct)
+        {
+            if (PrepareRelease is not null) { await PrepareRelease.Task; }
+            return new(target, "선택한 설정을 적용합니다.", "전력 소비가 달라질 수 있습니다.", new(TargetLabel, "현재 상태를 다시 확인합니다.", 4096, false));
+        }
         public async Task<ActionResult> ExecuteAsync(ActionPlan plan, IActionExecution execution, CancellationToken ct)
         {
             execution.MarkStarted(); Executions++; Entered.TrySetResult();
