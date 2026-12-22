@@ -1,14 +1,16 @@
-# PC Optimizer 0.2.2 — Windows 11 x64
+# PC Optimizer 0.2.3 — Windows 11 x64
 
 [한국어](README.md)
 
 A diagnostic app that brings existing Windows, vendor, and package tools together on one screen. No LLM is required. Diagnostics are read-only; cleanup runs only from a separate screen, after you review the targets and confirm.
 
-0.2.2 **adds 19 official download shortcuts for utilities**. It covers the 15 tools in the body of the source article and the 6 alternatives it mentions, and reuses the existing HWiNFO and CrystalDiskInfo cards, for 34 external tool cards in total. Each card shows what the tool is for, how to use it, what is free, and the conditions for business use.
+0.2.3 **fixes closing the window while an action is running, the disk check at the next boot, and the file cleanup preview**. Troubleshooting commands that change the system or need a restart now ask for confirmation before they run. A scheduled boot disk check cannot be canceled from the app, and the check during an actual restart has not been verified.
+
+0.2.2 added 19 official download shortcuts for utilities. It covers the 15 tools in the body of the source article and the 6 alternatives it mentions, and reuses the existing HWiNFO and CrystalDiskInfo cards, for 34 external tool cards in total. Each card shows what the tool is for, how to use it, what is free, and the conditions for business use.
 
 It also includes the in-card progress, run confirmation, and result display improved in 0.2.1, plus the existing advanced features: direct control of MPO, HAGS, and Game Mode from the former Advanced tab, NVIDIA per-game ReBAR and RTX Video Super Resolution, and AMD video upscaling. Original values are restored from the completion card or the action history. It also includes restarting into the Advanced Startup screen, where you can choose BIOS/UEFI or Safe Mode.
 
-[0.2.2 download and changes](https://github.com/ForUltraplayer/pc_optimizer/releases/tag/v0.2.2) · [Windows x64 ZIP](https://github.com/ForUltraplayer/pc_optimizer/releases/download/v0.2.2/PcOptimizer-v0.2.2-win-x64.zip) · [Previous beta](https://github.com/ForUltraplayer/pc_optimizer/releases/tag/v0.0.2-beta.1)
+[0.2.3 download and changes](https://github.com/ForUltraplayer/pc_optimizer/releases/tag/v0.2.3) · [Windows x64 ZIP](https://github.com/ForUltraplayer/pc_optimizer/releases/download/v0.2.3/PcOptimizer-v0.2.3-win-x64.zip) · [Previous beta](https://github.com/ForUltraplayer/pc_optimizer/releases/tag/v0.0.2-beta.1)
 
 ReBAR is controlled only for **game profiles** where a supported setting is observed, and BIOS settings are not changed. NVIDIA video control uses a private driver interface. AMD uses the official ADLX, but actual device application is unverified because this development PC has no AMD device. GPU writes and restores were verified with test doubles; applying and restoring on real devices needs further evaluation. Nothing runs for unknown formats, failed queries, or the SystemOnly scope (elevated as a different user). [Verification and limits](docs/reviews/2026-09-28-gpu-beta.md)
 
